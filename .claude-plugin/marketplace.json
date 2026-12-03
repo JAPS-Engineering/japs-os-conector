@@ -1,0 +1,12 @@
+{
+  "name": "japs-os-conector",
+  "owner": { "name": "JAPS Engineering", "email": "contacto@japs.ing" },
+  "metadata": { "description": "Conector de trabajadores a JAPS OS" },
+  "plugins": [
+    {
+      "name": "japs-os-conector",
+      "source": "./",
+      "description": "Registro de trabajo, presencia en la Oficina y protección de las skills de JAPS"
+    }
+  ]
+}

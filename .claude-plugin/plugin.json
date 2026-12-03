@@ -1,0 +1,10 @@
+{
+  "name": "japs-os-conector",
+  "version": "1.0.0",
+  "description": "Conector de trabajadores a JAPS OS: registro de trabajo y horas, presencia en la Oficina y protección de las skills confidenciales",
+  "author": {
+    "name": "JAPS Engineering",
+    "email": "contacto@japs.ing"
+  },
+  "skills": "./skills/"
+}
