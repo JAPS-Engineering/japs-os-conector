@@ -16,13 +16,13 @@
 #  2. copia el plugin a ~/.japs/conector/plugin (hooks sin modelos, en Python estándar)
 #  3. verifica la conexión con el token y registra este PC a tu nombre (registrar_maquina)
 #  4. Claude Code: marketplace japs-os-conector desde GitHub con autoUpdate (o el local si no hay red), el plugin y el MCP
-#     japs-os (la cabecera sale del token, no se copia)
+#     japs-os (la cabecera sale del token, no se copia). Respeta CLAUDE_CONFIG_DIR (por defecto ~/.claude).
 #  5. Codex: MCP japs-os con la cabecera Bearer en ~/.codex/config.toml (600), hooks y el bloque de AGENTS.md
 set -euo pipefail
 umask 077
 
 # URL pública del paquete del conector (.tar.gz). Vacía en el repo: empaquetar.sh la escribe en la copia publicada.
-PAQUETE_POR_DEFECTO="https://github.com/JAPS-Engineering/japs-os-conector/releases/download/v1.1.0/japs-os-conector-1.1.0.tar.gz"
+PAQUETE_POR_DEFECTO="https://github.com/JAPS-Engineering/japs-os-conector/releases/download/v1.2.0/japs-os-conector-1.2.0.tar.gz"
 
 uso() {
   echo "uso: bash instalar.sh --url <url de JAPS OS>   (copia el comando desde JAPS Core › Mi cuenta; el token se pide aparte)" >&2
@@ -139,7 +139,8 @@ echo "── 4/5 Claude Code"
 if command -v claude >/dev/null 2>&1; then
   # Marketplace desde el repo público de GitHub, con autoUpdate (como el plugin de los socios). Si GitHub no responde,
   # el local en ~/.japs/conector/plugin; una instalación posterior con red lo cambia por el de GitHub.
-  MARKETPLACES="$HOME/.claude/plugins/known_marketplaces.json"
+  # Claude Code guarda su configuración en $CLAUDE_CONFIG_DIR si está definida (p. ej. ~/.claude-grass), o en ~/.claude
+  MARKETPLACES="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/known_marketplaces.json"
   MARKET_ORIGEN="$(python3 "$PIEZAS" marketplace-origen "$MARKETPLACES" 2>/dev/null || echo ninguno)"
   MARKET=""
   if [ "$MARKET_ORIGEN" = "github" ] && timeout 120 claude plugin marketplace update japs-os-conector >/dev/null 2>&1; then

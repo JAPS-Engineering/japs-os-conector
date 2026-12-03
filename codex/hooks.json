@@ -1,5 +1,5 @@
 {
-  "description": "Conector de trabajadores a JAPS OS: registro de trabajo, presencia en la Oficina y protección de las skills confidenciales (sin modelos).",
+  "description": "Conector de trabajadores a JAPS OS: registro de trabajo y horas y presencia en la Oficina (sin modelos).",
   "hooks": {
     "SessionStart": [
       {
@@ -18,18 +18,6 @@
           {
             "type": "command",
             "command": "python3 \"$HOME/.japs/conector/plugin/hooks/conector.py\" prompt --codex",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$HOME/.japs/conector/plugin/hooks/conector.py\" pre-tool --codex",
             "timeout": 10
           }
         ]

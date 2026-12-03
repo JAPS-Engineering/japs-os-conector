@@ -20,7 +20,9 @@ Se puede repetir las veces que haga falta. Hace lo siguiente:
 - guarda el token en `~/.japs/conector/token` (permisos 600) y la URL en `~/.japs/conector/config.json`;
 - verifica la conexión y registra tu PC a tu nombre (JAPS OS fija la persona desde tu token);
 - Claude Code: instala este plugin y el MCP `japs-os`, que toma la cabecera `Authorization` del token con
-  `headersHelper` (el token no se copia a la configuración de Claude Code);
+  `headersHelper` (el token no se copia a la configuración de Claude Code). Si usas otra carpeta de configuración
+  con `CLAUDE_CONFIG_DIR` (por ejemplo `~/.claude-grass`), corre el instalador con esa variable definida: la
+  actualización automática del marketplace queda en esa carpeta;
 - Codex: registra el MCP `japs-os` con la cabecera en `~/.codex/config.toml` (permisos 600), los hooks en
   `~/.codex/hooks.json` y un bloque en `~/.codex/AGENTS.md`. Después abre Codex y aprueba los hooks con `/hooks`.
 
@@ -55,12 +57,11 @@ Son Python estándar, no llaman a ningún modelo y nunca frenan la sesión si fa
 - se mantienen al día: en Claude Code el marketplace viene del repo público `JAPS-Engineering/japs-os-conector` con
   actualización automática, y la copia de `~/.japs/conector/plugin` (Codex y el MCP) se actualiza sola una vez al día
   desde el último release, verificando su SHA256 contra `SHA256SUMS` (`hooks/actualizar.py`);
-- al iniciar la sesión mandan un `latido` a JAPS OS (así Core sabe que tu conexión tiene los hooks) y guardan la
-  advertencia vigente que devuelve el servidor en `~/.japs/conector/config.json`;
-- bloquean los pedidos de ver, copiar o extraer el contenido de las skills, muestran la advertencia de
-  confidencialidad y lo informan a JAPS OS (`intento_skill`; una escritura bloqueada por huellas, `copia_skill`);
-- guardan huellas (hashes, nunca el texto) de lo que entrega `guia` en `~/.japs/conector/huellas` y bloquean
-  escrituras o comandos que lo copian.
+- al iniciar la sesión mandan un `latido` a JAPS OS (así Core sabe que tu conexión tiene los hooks).
+
+Desde la 1.2.0 (03-12-2026) el conector no protege las skills: no bloquea pedidos de ver o resumir
+una skill ni guarda huellas de lo que entrega `guia`. Los hooks.json de Codex instalados con la 1.1.0 todavía llaman a
+`pre-tool`, que ahora no hace nada; reinstalar los deja sin ese hook.
 
 ## Desinstalar
 
