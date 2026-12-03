@@ -48,7 +48,13 @@ publicado: `curl -fsSL <url de instalar.sh> | bash -s -- --url {url}`.
 Son Python estándar, no llaman a ningún modelo y nunca frenan la sesión si fallan:
 
 - registran el trabajo (contexto para `iniciar_trabajo` y `terminar_trabajo`, aviso de trabajos abiertos al
-  terminar) y avisan tu presencia a la Oficina;
+  terminar) y avisan tu presencia a la Oficina. En un repo de JAPS (de la org, de tus iniciativas según
+  `GET /trabajador/config`, consultada como mucho cada 6 h, o uno donde ya registraste trabajo), un turno que dejó
+  cambios sin `iniciar_trabajo` no puede terminar hasta registrarlo. Sin remoto git o en un repo desconocido solo se
+  recuerda registrar;
+- se mantienen al día: en Claude Code el marketplace viene del repo público `JAPS-Engineering/japs-os-conector` con
+  actualización automática, y la copia de `~/.japs/conector/plugin` (Codex y el MCP) se actualiza sola una vez al día
+  desde el último release, verificando su SHA256 contra `SHA256SUMS` (`hooks/actualizar.py`);
 - al iniciar la sesión mandan un `latido` a JAPS OS (así Core sabe que tu conexión tiene los hooks) y guardan la
   advertencia vigente que devuelve el servidor en `~/.japs/conector/config.json`;
 - bloquean los pedidos de ver, copiar o extraer el contenido de las skills, muestran la advertencia de

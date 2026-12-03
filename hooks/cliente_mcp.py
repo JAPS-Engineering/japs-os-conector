@@ -79,7 +79,7 @@ def llamar(metodo: str, params: dict, sesion: str | None = None, ident: int = 1)
 
 def sesion_iniciada() -> str | None:
     msg, sesion = llamar("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                        "clientInfo": {"name": "japs-os-conector", "version": "1.0.0"}})
+                                        "clientInfo": {"name": "japs-os-conector", "version": "1.1.0"}})
     if "error" in msg:
         raise ErrorMCP(f"initialize falló: {msg['error'].get('message')}", 3)
     llamar("notifications/initialized", {}, sesion, ident=0)

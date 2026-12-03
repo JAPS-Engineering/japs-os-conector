@@ -15,13 +15,14 @@
 #  1. guarda el token en ~/.japs/conector/token (permisos 600) y la URL en ~/.japs/conector/config.json
 #  2. copia el plugin a ~/.japs/conector/plugin (hooks sin modelos, en Python estándar)
 #  3. verifica la conexión con el token y registra este PC a tu nombre (registrar_maquina)
-#  4. Claude Code: instala el plugin japs-os-conector y el MCP japs-os (la cabecera sale del token, no se copia)
+#  4. Claude Code: marketplace japs-os-conector desde GitHub con autoUpdate (o el local si no hay red), el plugin y el MCP
+#     japs-os (la cabecera sale del token, no se copia)
 #  5. Codex: MCP japs-os con la cabecera Bearer en ~/.codex/config.toml (600), hooks y el bloque de AGENTS.md
 set -euo pipefail
 umask 077
 
 # URL pública del paquete del conector (.tar.gz). Vacía en el repo: empaquetar.sh la escribe en la copia publicada.
-PAQUETE_POR_DEFECTO="https://github.com/JAPS-Engineering/japs-os-conector/releases/download/v1.0.0/japs-os-conector-1.0.0.tar.gz"
+PAQUETE_POR_DEFECTO="https://github.com/JAPS-Engineering/japs-os-conector/releases/download/v1.1.0/japs-os-conector-1.1.0.tar.gz"
 
 uso() {
   echo "uso: bash instalar.sh --url <url de JAPS OS>   (copia el comando desde JAPS Core › Mi cuenta; el token se pide aparte)" >&2
@@ -136,9 +137,30 @@ fi
 
 echo "── 4/5 Claude Code"
 if command -v claude >/dev/null 2>&1; then
-  timeout 120 claude plugin marketplace add "$PLUGIN" >/dev/null 2>&1 \
-    || timeout 120 claude plugin marketplace update japs-os-conector >/dev/null 2>&1 || true
+  # Marketplace desde el repo público de GitHub, con autoUpdate (como el plugin de los socios). Si GitHub no responde,
+  # el local en ~/.japs/conector/plugin; una instalación posterior con red lo cambia por el de GitHub.
+  MARKETPLACES="$HOME/.claude/plugins/known_marketplaces.json"
+  MARKET_ORIGEN="$(python3 "$PIEZAS" marketplace-origen "$MARKETPLACES" 2>/dev/null || echo ninguno)"
+  MARKET=""
+  if [ "$MARKET_ORIGEN" = "github" ] && timeout 120 claude plugin marketplace update japs-os-conector >/dev/null 2>&1; then
+    MARKET="github"
+  else
+    if [ "$MARKET_ORIGEN" = "local" ]; then
+      timeout 60 claude plugin marketplace remove japs-os-conector >/dev/null 2>&1 || true
+    fi
+    if timeout 120 claude plugin marketplace add JAPS-Engineering/japs-os-conector >/dev/null 2>&1; then
+      MARKET="github"
+    elif [ "$MARKET_ORIGEN" = "github" ]; then
+      MARKET="github"   # ya estaba el de GitHub y solo falló la actualización: se conserva
+    else
+      timeout 120 claude plugin marketplace add "$PLUGIN" >/dev/null 2>&1 \
+        || timeout 120 claude plugin marketplace update japs-os-conector >/dev/null 2>&1 || true
+      MARKET="local"
+      pendiente+=("Claude Code: GitHub no respondió; quedó el plugin local (repite este comando con red para la actualización automática)")
+    fi
+  fi
   timeout 120 claude plugin install japs-os-conector@japs-os-conector >/dev/null 2>&1 || true
+  if [ "$MARKET" = "github" ]; then python3 "$PIEZAS" marketplace "$MARKETPLACES" || true; fi
   timeout 120 claude plugin update japs-os-conector@japs-os-conector >/dev/null 2>&1 || true
   timeout 60 claude mcp remove --scope user japs-os >/dev/null 2>&1 || true
   if timeout 60 claude mcp add-json --scope user japs-os "$(python3 "$PIEZAS" claude-mcp "$DIR")" >/dev/null; then

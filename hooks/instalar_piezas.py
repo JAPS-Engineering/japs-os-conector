@@ -7,6 +7,8 @@
   instalar_piezas.py hooks       <hooks.json> <nuevo.json>   fusiona los hooks del conector conservando los ajenos
   instalar_piezas.py bloque      <archivo.md> <snippet.md>   reemplaza el bloque japs-os-conector
   instalar_piezas.py claude-mcp  <dir>                       imprime el JSON del servidor para `claude mcp add-json`
+  instalar_piezas.py marketplace-origen <known_marketplaces.json>   imprime github, local o ninguno (japs-os-conector)
+  instalar_piezas.py marketplace <known_marketplaces.json>   activa autoUpdate del marketplace japs-os-conector
 """
 
 from __future__ import annotations
@@ -18,6 +20,8 @@ import sys
 from pathlib import Path
 
 MARCA = "conector.py"
+MARKETPLACE = "japs-os-conector"
+REPO_PUBLICO = "JAPS-Engineering/japs-os-conector"
 INICIO, FIN = "<!-- japs-os-conector:inicio -->", "<!-- japs-os-conector:fin -->"
 TOKEN = re.compile(r"^jpt_[A-Za-z0-9_-]{43,}$")
 
@@ -68,6 +72,33 @@ def codex_mcp(texto: str, mcp_url: str, token: str) -> str:
     return (texto + "\n\n" + bloque) if texto else bloque
 
 
+def origen_marketplace(marketplaces: dict) -> str:
+    """github si japs-os-conector ya viene del repo público; local si es otro origen (la copia en ~/.japs); ninguno."""
+    entrada = (marketplaces or {}).get(MARKETPLACE)
+    if not isinstance(entrada, dict):
+        return "ninguno"
+    fuente = entrada.get("source") if isinstance(entrada.get("source"), dict) else {}
+    if fuente.get("source") == "github" and str(fuente.get("repo") or "").lower() == REPO_PUBLICO.lower():
+        return "github"
+    return "local"
+
+
+def activar_autoactualizacion(marketplaces: dict) -> dict:
+    """Lo mismo que hace fusionar_hooks.py para japs-os en los socios: Claude Code actualiza el marketplace solo."""
+    salida = dict(marketplaces or {})
+    if isinstance(salida.get(MARKETPLACE), dict):
+        salida[MARKETPLACE] = {**salida[MARKETPLACE], "autoUpdate": True}
+    return salida
+
+
+def _leer(ruta: Path) -> dict:
+    try:
+        datos = json.loads(ruta.read_text()) if ruta.exists() else {}
+    except (OSError, ValueError):
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
 def main(argv: list[str]) -> int:
     accion = argv[0] if argv else ""
     if accion == "config":
@@ -110,6 +141,13 @@ def main(argv: list[str]) -> int:
         cfg = json.loads((base / "config.json").read_text())
         ayudante = base / "plugin" / "hooks" / "cliente_mcp.py"
         print(json.dumps({"type": "http", "url": cfg["mcp_url"], "headersHelper": f'python3 "{ayudante}" cabeceras'}))
+    elif accion == "marketplace-origen":
+        print(origen_marketplace(_leer(Path(argv[1]))))
+    elif accion == "marketplace":
+        ruta = Path(argv[1])
+        actual = _leer(ruta)
+        if isinstance(actual.get(MARKETPLACE), dict):
+            ruta.write_text(json.dumps(activar_autoactualizacion(actual), ensure_ascii=False, indent=2) + "\n")
     else:
         print(__doc__, file=sys.stderr)
         return 1
