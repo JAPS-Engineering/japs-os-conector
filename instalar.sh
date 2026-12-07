@@ -22,7 +22,7 @@ set -euo pipefail
 umask 077
 
 # URL pública del paquete del conector (.tar.gz). Vacía en el repo: empaquetar.sh la escribe en la copia publicada.
-PAQUETE_POR_DEFECTO="https://github.com/JAPS-Engineering/japs-os-conector/releases/download/v1.2.0/japs-os-conector-1.2.0.tar.gz"
+PAQUETE_POR_DEFECTO="https://github.com/JAPS-Engineering/japs-os-conector/releases/download/v1.2.1/japs-os-conector-1.2.1.tar.gz"
 
 uso() {
   echo "uso: bash instalar.sh --url <url de JAPS OS>   (copia el comando desde JAPS Core › Mi cuenta; el token se pide aparte)" >&2

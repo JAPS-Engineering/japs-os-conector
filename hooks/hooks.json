@@ -67,6 +67,17 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/conector.py\" session-end",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

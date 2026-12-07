@@ -1,6 +1,6 @@
 {
   "name": "japs-os-conector",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Conector de trabajadores a JAPS OS: registro de trabajo y horas y presencia en la Oficina",
   "author": {
     "name": "JAPS Engineering",

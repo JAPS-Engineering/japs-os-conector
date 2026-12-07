@@ -41,7 +41,8 @@ BASH = ("Bash", "shell", "exec_command", "local_shell", "unified_exec")
 CAMBIO_SHELL = re.compile(r"\bgit\s+(commit|push|merge|rebase|tag|cherry-pick|revert)\b|\bgh\s+(pr|release|repo|issue)\s+"
                           r"(create|merge|edit|close|delete)\b|\bdocker\s+(build|push|load|compose\s+up)\b|"
                           r"\baws\s+\S+\s+(cp|put\S*|create\S*|update\S*|delete\S*|send-command|rm)\b|\bterraform\s+apply\b|"
-                          r"\bnpm\s+publish\b|\bsed\s+-i\b|(^|[;&|]\s*)(rm|mv|cp|mkdir|tee)\s|\s>>?\s*[\w~/.\"']")
+                          r"\bnpm\s+publish\b|\bsed\s+-i\b|(^|[;&|]\s*)(rm|mv|cp|mkdir|tee)\s|"
+                          r"""\s>>?\s*(?P<destino>"[^"]+"|'[^']+'|[\w~./-]+)""")
 # Rutas propias del agente (memoria, scratchpad): editarlas no es trabajo de una iniciativa.
 RUTAS_AGENTE = re.compile(r"(/\.claude/|/\.codex/|/tmp/|/scratchpad/)")
 CONFIG_CADA = 6 * 3600          # GET /trabajador/config como mucho cada 6 h
@@ -435,7 +436,7 @@ def ev_post_tool(payload: dict, codex: bool) -> dict:
     herramienta = next((h for h in HERRAMIENTAS if corto(nombre) == h), None)
     s = estado_sesion(payload, codex)
     if not herramienta:
-        hecho = cambio(nombre, payload.get("tool_input") or {})
+        hecho = cambio(nombre, payload.get("tool_input") or {}, s.get("cwd"))
         if hecho:
             lista = s.setdefault("cambios_turno", [])
             if hecho not in lista and len(lista) < 8:
@@ -468,29 +469,45 @@ def ev_post_tool(payload: dict, codex: bool) -> dict:
     elif herramienta == "registrar_maquina":
         if r.get("persona") and str(r.get("maquina") or maquina()).lower() == maquina():
             escribir_json(dir_estado() / "persona.json", {"maquina": maquina(), "persona": str(r["persona"]).lower()})
+            # El primer inicio pudo llegar antes de que la Oficina conociera este PC.
+            s["oficina_ultimo"] = 0
     avisar_oficina(s, "actividad")
     guardar_sesion(s)
     return {}
 
 
-def ruta_del_agente(ruta: str) -> bool:
+def ruta_del_agente(ruta: str, temporal: str | None) -> bool:
     """Memoria, scratchpad o la configuración de Claude Code (también en $CLAUDE_CONFIG_DIR, p. ej. ~/.claude-grass)."""
     propia = (os.environ.get("CLAUDE_CONFIG_DIR") or "").rstrip("/")
-    return bool(RUTAS_AGENTE.search(ruta)) or bool(propia and ruta.startswith(propia + "/"))
+    if propia and ruta.startswith(propia + "/"):
+        return True
+    if temporal and Path(ruta).is_relative_to(temporal):
+        ruta = "/" + str(Path(ruta).relative_to(temporal))
+    return bool(RUTAS_AGENTE.search(ruta))
 
 
-def cambio(nombre: str, entrada: dict) -> str | None:
+def cambio(nombre: str, entrada: dict, cwd: str | None = None) -> str | None:
     """Descripción corta si la herramienta dejó un cambio; None si solo leyó (mismo criterio que japs_hook.py)."""
+    # Un checkout temporal puede incluir /tmp/ o /.claude/ en su prefijo.
+    temporal = cwd.rstrip("/") if cwd and RUTAS_AGENTE.search(cwd.rstrip("/") + "/") else None
     if nombre in EDICION:
         ruta = str(entrada.get("file_path") or entrada.get("notebook_path") or entrada.get("path") or "")
-        return None if ruta and ruta_del_agente(ruta) else f"{nombre} {Path(ruta).name}".strip()
+        return None if ruta and ruta_del_agente(ruta, temporal) else f"{nombre} {Path(ruta).name}".strip()
     if nombre in BASH:
         cmd = entrada.get("command") or entrada.get("cmd") or ""
         cmd = " ".join(str(c) for c in cmd) if isinstance(cmd, list) else str(cmd)
+        if temporal:
+            # Solo al comienzo de un argumento o destino, nunca en medio de otra ruta.
+            cmd = re.sub(r"""(?<![^\s'"><=])""" + re.escape(temporal + "/"), "./", cmd)
         if RUTAS_AGENTE.search(cmd) and not re.search(r"\bgit\s|\bgh\s|\bdocker\s|\baws\s", cmd):
             return None
         m = CAMBIO_SHELL.search(cmd)
-        return f"shell: {m.group(0).strip()[:40]}" if m else None
+        if not m:
+            return None
+        if destino := m.group("destino"):
+            archivo = Path(destino.strip("'\"")).name
+            return f"shell: escritura de archivo {archivo[:60]}"
+        return f"shell: {m.group().strip()[:40]}"
     return None
 
 
@@ -511,17 +528,26 @@ def aviso_sin_registro(s: dict) -> dict | None:
 
 def ev_stop(payload: dict, codex: bool) -> dict:
     s = estado_sesion(payload, codex)
-    if payload.get("stop_hook_active"):
-        return {}
     if not s["abiertos"]:
         if s.get("oficina_ultimo"):
             avisar_oficina(s, "fin")
             guardar_sesion(s)
-        return aviso_sin_registro(s) or {}
+        return {} if payload.get("stop_hook_active") else aviso_sin_registro(s) or {}
+    if payload.get("stop_hook_active"):
+        return {}
     lista = "; ".join(f"{a.get('titulo')} (trabajo_id {a['trabajo_id']})" for a in s["abiertos"])
     return {"decision": "block",
             "reason": f"JAPS OS: quedan trabajos abiertos: {lista}. Ciérralos con terminar_trabajo(trabajos=[{{trabajo_id, "
                       "resultado, comentario}}]) con el resultado real y luego termina."}
+
+
+def ev_session_end(payload: dict, codex: bool) -> dict:
+    # Claude puede terminar en modo no interactivo después de un Stop bloqueado.
+    s = estado_sesion(payload, codex)
+    if s.get("oficina_ultimo"):
+        avisar_oficina(s, "fin")
+        guardar_sesion(s)
+    return {}
 
 
 def ev_subagente(payload: dict, codex: bool, evento: str) -> dict:
@@ -535,7 +561,7 @@ def ev_subagente(payload: dict, codex: bool, evento: str) -> dict:
 
 
 EVENTOS = {"session-start": ev_session_start, "prompt": ev_prompt, "pre-tool": ev_pre_tool, "post-tool": ev_post_tool,
-           "stop": ev_stop, "subagent-start": lambda p, c: ev_subagente(p, c, "sub-inicio"),
+           "stop": ev_stop, "session-end": ev_session_end, "subagent-start": lambda p, c: ev_subagente(p, c, "sub-inicio"),
            "subagent-stop": lambda p, c: ev_subagente(p, c, "sub-fin")}
 
 

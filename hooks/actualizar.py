@@ -103,9 +103,9 @@ def actualizar(dir_conector: Path) -> str:
     nombre = f"japs-os-conector-{texto_version}.tar.gz"
     assets = {a.get("name"): a.get("browser_download_url") for a in release.get("assets") or [] if isinstance(a, dict)}
     url_paquete, url_sumas = assets.get(nombre), assets.get("SHA256SUMS")
-    for url in (url_paquete, url_sumas):
-        if not isinstance(url, str) or not url.startswith(prefijo):
-            raise ValueError("el release no trae el paquete y SHA256SUMS desde el repo del conector")
+    if (not isinstance(url_paquete, str) or not url_paquete.startswith(prefijo) or
+            not isinstance(url_sumas, str) or not url_sumas.startswith(prefijo)):
+        raise ValueError("el release no trae el paquete y SHA256SUMS desde el repo del conector")
     sumas = descargar(url_sumas, 65536).decode("utf-8", "replace")
     esperado = next((linea.split()[0].lower() for linea in sumas.splitlines()
                      if len(linea.split()) == 2 and linea.split()[1].lstrip("*") == nombre), None)
@@ -152,6 +152,12 @@ def rehacer_codex(plugin: Path) -> None:
 
 def main(argv: list[str]) -> int:
     dir_conector = Path(argv[0]) if argv else Path(os.environ.get("JAPS_CONECTOR_DIR") or Path.home() / ".japs" / "conector")
+    if len(argv) > 1 or (argv and argv[0].startswith("-")):
+        print("Uso: actualizar.py [carpeta del conector instalado]", file=sys.stderr)
+        return 2
+    if not (dir_conector / "plugin" / "hooks" / "conector.py").is_file():
+        print("No hay un conector instalado en esa carpeta.", file=sys.stderr)
+        return 2
     candado = dir_conector / "estado" / "actualizando"
     try:
         candado.parent.mkdir(parents=True, exist_ok=True)
